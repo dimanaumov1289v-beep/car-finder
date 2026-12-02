@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="hero">
+<div class="hero-copy"><p class="eyebrow"><span class="dot"></span> ПОДБОР ПО ВАШЕМУ ОПИСАНИЮ</p>
+<h1>Ваша следующая машина.<br><span>Вашими словами.</span></h1>
+<p class="lead">Расскажите, что вам нужно. Мы подберём модели из каталога и покажем, почему они подходят.</p>
+<div class="hero-notes"><span>01 / Опишите пожелания</span><span>02 / Сравните модели</span><span>03 / Сохраните выбор</span></div></div>
+<aside class="example"><div class="example-top"><span>ПОПРОБУЙТЕ, НАПРИМЕР</span><span aria-hidden="true">↗</span></div>
+<p>«Красивая японская<br>машина до 6 млн»</p>
+<div class="example-tags"><span>Япония</span><span>Дизайн ≥ 4</span><span>До 6 млн ₽</span></div>
+<a href="{{ url_for('home', query='красивая японская машина до 6 млн') }}">Посмотреть подборку <span aria-hidden="true">→</span></a></aside>
+</section>
+<section class="search-section" aria-label="Поиск автомобиля">
+<form action="{{ url_for('show_favorites' if favorites_only else 'home') }}" method="get">
+<label for="query">Какую машину вы ищете?</label>
+<div class="search-row"><span class="search-icon" aria-hidden="true">⌕</span><input id="query" name="query" value="{{ query }}" maxlength="300" placeholder="Например: недорогая Toyota или кроссовер до 3 млн" type="search"><input type="hidden" name="sort" value="{{ sort }}"><button class="button" type="submit">Подобрать <span aria-hidden="true">→</span></button></div>
+</form>
+<div class="suggestions"><span>Быстрый выбор:</span>{% for text in ['Красивая', 'Недорогая', 'Семейная', 'Электромобиль', 'Мощная немецкая'] %}<a href="{{ url_for('home', query=text) }}">{{ text }} <span aria-hidden="true">↗</span></a>{% endfor %}</div>
+</section>
+<section class="catalogue" aria-labelledby="catalogue-title">
+<div class="results-toolbar"><div><p class="eyebrow">{{ 'ВАША КОЛЛЕКЦИЯ' if favorites_only else 'ИССЛЕДУЙТЕ КАТАЛОГ' }}</p><h2 id="catalogue-title">{{ title }} <span class="count">{{ results|length }}</span></h2></div>
+<form action="{{ url_for('show_favorites' if favorites_only else 'home') }}" method="get" class="sort-form"><input type="hidden" name="query" value="{{ query }}"><label for="sort">Сортировка</label><div><select id="sort" name="sort">{% for value, label in sorts.items() %}<option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button subtle" type="submit">Применить</button></div></form></div>
+{% if plan.labels %}<div class="criteria"><span>Поняли запрос:</span>{% for label in plan.labels %}<span class="criterion">{{ label }}</span>{% endfor %}<a href="{{ url_for('show_favorites' if favorites_only else 'home') }}">Сбросить ×</a></div>{% endif %}
+{% for warning in plan.warnings %}<p class="notice" role="status">{{ warning }}</p>{% endfor %}
+{% if plan.unknown %}<p class="notice" role="status">Не удалось распознать: «{{ plan.unknown|join(' ') }}». Уточните запрос: используйте марку, модель, страну, кузов, бюджет, «красивая» или «мощная». <a href="{{ url_for('about') }}">Примеры запросов</a></p>{% endif %}
+{% if results %}
+<div class="cars-grid">{% for car in results %}<article class="car-card">
+<div class="card-top"><span class="category">{{ car.body_type }} <span>·</span> {{ car.country }}</span><form action="{{ url_for('toggle_favorite', car_id=car.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="favorite {% if car.id in favorites %}saved{% endif %}" type="submit" aria-label="{{ 'Убрать из избранного' if car.id in favorites else 'Добавить в избранное' }}: {{ car.brand }} {{ car.model }}" aria-pressed="{{ 'true' if car.id in favorites else 'false' }}">{{ '♥' if car.id in favorites else '♡' }}</button></form></div>
+<a class="car-heading" href="{{ url_for('car_details', car_id=car.id) }}"><span>{{ car.brand }}</span><h3>{{ car.model }}</h3></a>
+<div class="rating"><span class="star" aria-hidden="true">★</span><strong>{{ '%.1f'|format(car.design_score) }}</strong><span>/ 5 · дизайн</span><span class="rating-source">{{ (car.votes|vote_count) if car.votes else 'Демо' }}</span></div>
+<dl class="specs"><div><dt>Мощность</dt><dd>{{ car.engine_power }} л.с.</dd></div><div><dt>Двигатель</dt><dd>{{ car.fuel_type }}</dd></div><div><dt>Объём</dt><dd>{{ '—' if car.fuel_type == 'Электро' else (car.engine_volume|string + ' л') }}</dd></div></dl>
+<div class="card-bottom"><div><span class="price-label">Ориентир из учебной базы</span><strong class="price">{{ car.price|rubles }}</strong></div><div class="card-actions"><a class="button buy-button" href="{{ url_for('buy_car', car_id=car.id) }}" target="_blank" rel="noopener noreferrer" aria-label="Купить на Дроме: {{ car.brand }} {{ car.model }} (новая вкладка)" title="Объявления этой модели на Дроме, новая вкладка">Купить ↗</a><a class="details-link" href="{{ url_for('car_details', car_id=car.id) }}" aria-label="Подробнее: {{ car.brand }} {{ car.model }}">↗</a></div></div>
+</article>{% endfor %}</div>
+{% else %}<div class="empty"><span aria-hidden="true">⌕</span><h3>{{ 'Здесь пока нет автомобилей' if favorites_only and not query else 'Подходящих моделей не нашлось' }}</h3><p>{{ 'Нажмите на сердечко в карточке, чтобы сохранить понравившуюся машину.' if favorites_only and not query else 'Уточните непонятные слова или уберите часть условий. Каталог содержит только 32 модели; поиск соблюдает все выбранные ограничения.' }}</p><a class="button" href="{{ url_for('home') }}">Открыть весь каталог</a></div>{% endif %}
+<p class="data-note">Цены и характеристики — демонстрационные данные, без привязки к году выпуска и комплектации. Это не предложения о продаже. <a href="{{ url_for('about') }}">Подробнее о данных ↗</a></p>
+</section>
+{% endblock %}
